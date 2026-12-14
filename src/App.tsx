@@ -679,6 +679,23 @@ export default function App() {
           .replace(/"/g, '&quot;')
           .replace(/'/g, '&#39;');
 
+  // Prevent Firestore SDK offline/unprovisioned queues from hanging indefinitely
+  const withTimeout = <T,>(promise: Promise<T>, ms = 6000): Promise<T> =>
+      new Promise<T>((resolve, reject) => {
+        const timer = setTimeout(() => {
+          reject(new Error('FIRESTORE_TIMEOUT'));
+        }, ms);
+        promise
+            .then((val) => {
+              clearTimeout(timer);
+              resolve(val);
+            })
+            .catch((err) => {
+              clearTimeout(timer);
+              reject(err);
+            });
+      });
+
   const handleEnquirySubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const errors: { name?: string; email?: string; message?: string } = {};
@@ -720,10 +737,13 @@ export default function App() {
       let savedToCloud = false;
 
       if (db) {
-        const enquiryRef = await addDoc(collection(db, 'enquiries'), {
-          ...payload,
-          createdAt: serverTimestamp()
-        });
+        const enquiryRef = await withTimeout(
+            addDoc(collection(db, 'enquiries'), {
+              ...payload,
+              createdAt: serverTimestamp()
+            }),
+            6000
+        );
 
         const safeName = escapeHtml(payload.name);
         const safeEmail = escapeHtml(payload.email);
@@ -731,34 +751,42 @@ export default function App() {
         const safePairs = escapeHtml(payload.summaryPairs);
         const safeMessage = escapeHtml(payload.message).replace(/\n/g, '<br>');
 
-        await addDoc(collection(db, 'mail'), {
-          to: [NOTIFICATION_RECIPIENT_EMAIL],
-          replyTo: payload.email,
-          enquiryId: enquiryRef.id,
-          createdAt: serverTimestamp(),
-          message: {
-            subject: `New eCatalyst Tuition Enquiry: ${payload.level} — ${payload.summaryPairs} (${payload.name})`,
-            text: `New Enquiry from ${payload.name} (${payload.email})\nLevel: ${payload.level}\nSubjects & Boards: ${payload.summaryPairs}\n\nMessage:\n${payload.message}`,
-            html: `
-              <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #F4F9FF; padding: 24px; border-radius: 16px; border: 1px solid #DBEAFE; color: #0F172A;">
-                <div style="background: #1D4ED8; color: #FFFFFF; padding: 18px 22px; border-radius: 12px;">
-                  <h2 style="margin: 0; font-size: 18px;">eCatalyst Tuition — New Enquiry</h2>
-                  <p style="margin: 4px 0 0; font-size: 13px; color: #DBEAFE;">${safeLevel} &bull; ${safePairs}</p>
-                </div>
-                <div style="background: #FFFFFF; padding: 20px 22px; border-radius: 12px; border: 1px solid #DBEAFE; margin-top: 16px;">
-                  <p style="margin: 0 0 10px; font-size: 14px;"><strong>Name:</strong> ${safeName}</p>
-                  <p style="margin: 0 0 10px; font-size: 14px;"><strong>Email:</strong> <a href="mailto:${safeEmail}" style="color: #1D4ED8;">${safeEmail}</a></p>
-                  <p style="margin: 0 0 10px; font-size: 14px;"><strong>Level:</strong> ${safeLevel}</p>
-                  <p style="margin: 0 0 16px; font-size: 14px;"><strong>Subjects &amp; Boards:</strong> ${safePairs}</p>
-                  <div style="padding: 14px; background: #FFF9F2; border-left: 4px solid #E11D48; border-radius: 8px; font-size: 14px; line-height: 1.5;">
-                    <strong style="display: block; margin-bottom: 6px; color: #BE123C;">Message &amp; Goals:</strong>
-                    ${safeMessage}
+        // Queue email notification separately so an unconfigured mail rule never blocks the enquiry
+        try {
+          await withTimeout(
+              addDoc(collection(db, 'mail'), {
+                to: [NOTIFICATION_RECIPIENT_EMAIL],
+                replyTo: payload.email,
+                enquiryId: enquiryRef.id,
+                createdAt: serverTimestamp(),
+                message: {
+                  subject: `New eCatalyst Tuition Enquiry: ${payload.level} — ${payload.summaryPairs} (${payload.name})`,
+                  text: `New Enquiry from ${payload.name} (${payload.email})\nLevel: ${payload.level}\nSubjects & Boards: ${payload.summaryPairs}\n\nMessage:\n${payload.message}`,
+                  html: `
+                  <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #F4F9FF; padding: 24px; border-radius: 16px; border: 1px solid #DBEAFE; color: #0F172A;">
+                    <div style="background: #1D4ED8; color: #FFFFFF; padding: 18px 22px; border-radius: 12px;">
+                      <h2 style="margin: 0; font-size: 18px;">eCatalyst Tuition — New Enquiry</h2>
+                      <p style="margin: 4px 0 0; font-size: 13px; color: #DBEAFE;">${safeLevel} &bull; ${safePairs}</p>
+                    </div>
+                    <div style="background: #FFFFFF; padding: 20px 22px; border-radius: 12px; border: 1px solid #DBEAFE; margin-top: 16px;">
+                      <p style="margin: 0 0 10px; font-size: 14px;"><strong>Name:</strong> ${safeName}</p>
+                      <p style="margin: 0 0 10px; font-size: 14px;"><strong>Email:</strong> <a href="mailto:${safeEmail}" style="color: #1D4ED8;">${safeEmail}</a></p>
+                      <p style="margin: 0 0 10px; font-size: 14px;"><strong>Level:</strong> ${safeLevel}</p>
+                      <p style="margin: 0 0 16px; font-size: 14px;"><strong>Subjects &amp; Boards:</strong> ${safePairs}</p>
+                      <div style="padding: 14px; background: #FFF9F2; border-left: 4px solid #E11D48; border-radius: 8px; font-size: 14px; line-height: 1.5;">
+                        <strong style="display: block; margin-bottom: 6px; color: #BE123C;">Message &amp; Goals:</strong>
+                        ${safeMessage}
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
-            `
-          }
-        });
+                `
+                }
+              }),
+              5000
+          );
+        } catch (mailErr) {
+          console.warn('Enquiry saved, but mail queue skipped:', mailErr);
+        }
 
         savedToCloud = true;
       } else {
@@ -784,7 +812,13 @@ export default function App() {
       );
     } catch (err) {
       console.error('Firestore submission error:', err);
-      triggerToast('Could not save enquiry right now. Please check your connection or email us directly.', 'coral');
+      const isTimeout = err instanceof Error && err.message === 'FIRESTORE_TIMEOUT';
+      triggerToast(
+          isTimeout
+              ? 'Database connection timed out — please make sure Cloud Firestore is enabled in Firebase Console.'
+              : 'Could not save enquiry right now. Please check Firestore rules or email us directly.',
+          'coral'
+      );
     } finally {
       setIsSubmitting(false);
     }
