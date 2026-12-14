@@ -1,43 +1,103 @@
 <!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <link rel="icon" href="%PUBLIC_URL%/favicon.ico" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#000000" />
-    <meta
-      name="description"
-      content="Web site created using create-react-app"
-    />
-    <link rel="apple-touch-icon" href="%PUBLIC_URL%/logo192.png" />
-    <!--
-      manifest.json provides metadata used when your web app is installed on a
-      user's mobile device or desktop. See https://developers.google.com/web/fundamentals/web-app-manifest/
-    -->
-    <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
-    <!--
-      Notice the use of %PUBLIC_URL% in the tags above.
-      It will be replaced with the URL of the `public` folder during the build.
-      Only files inside the `public` folder can be referenced from the HTML.
+<html lang="en-GB" class="scroll-smooth">
+<head>
+  <meta charset="utf-8" />
+  <link rel="icon" href="%PUBLIC_URL%/favicon.ico" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#1D4ED8" />
 
-      Unlike "/favicon.ico" or "favicon.ico", "%PUBLIC_URL%/favicon.ico" will
-      work correctly both with client-side routing and a non-root public URL.
-      Learn how to configure a non-root public URL by running `npm run build`.
-    -->
-    <title>React App</title>
-  </head>
-  <body>
-    <noscript>You need to enable JavaScript to run this app.</noscript>
-    <div id="root"></div>
-    <!--
-      This HTML file is a template.
-      If you open it directly in the browser, you will see an empty page.
+  <!-- Primary SEO Meta Tags -->
+  <title>eCatalyst Tuition | GCSE &amp; A-Level Science &amp; Maths Tutoring (AQA, Edexcel, OCR, WJEC, CCEA)</title>
+  <meta
+          name="description"
+          content="Simple, confidence-building 1-to-1 and small group GCSE &amp; A-Level tutoring in Biology, Chemistry, Physics, Combined Science, and Maths across AQA, Edexcel, OCR, WJEC, and CCEA."
+  />
+  <meta
+          name="keywords"
+          content="GCSE tutoring, A-Level tutoring, Science tutor UK, Maths tutor UK, AQA revision, Edexcel tuition, OCR A-Level, WJEC Eduqas GCSE, CCEA science tutoring, online 1-to-1 tuition"
+  />
+  <meta name="robots" content="index, follow" />
 
-      You can add webfonts, meta tags, or analytics to this file.
-      The build step will place the bundled scripts into the <body> tag.
+  <!-- Open Graph / Social Preview Tags -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="eCatalyst Tuition" />
+  <meta property="og:title" content="eCatalyst Tuition | GCSE &amp; A-Level Tutoring Across All UK Exam Boards" />
+  <meta
+          property="og:description"
+          content="Tailored 1-to-1 and small group GCSE &amp; A-Level Science and Maths tuition for AQA, Edexcel, OCR, WJEC, and CCEA, plus free printable revision guides."
+  />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="eCatalyst Tuition | GCSE &amp; A-Level Tutoring" />
+  <meta
+          name="twitter:description"
+          content="Personalised GCSE &amp; A-Level Science and Maths tutoring covering AQA, Edexcel, OCR, WJEC &amp; CCEA."
+  />
 
-      To begin the development, run `npm start` or `yarn start`.
-      To create a production bundle, use `npm run build` or `yarn build`.
-    -->
-  </body>
+  <link rel="apple-touch-icon" href="%PUBLIC_URL%/logo192.png" />
+  <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
+
+  <!-- Tailwind CSS CDN for Instant Styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Structured JSON-LD Schema for Rich Google Search Results -->
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "EducationalOrganization",
+          "name": "eCatalyst Tuition",
+          "email": "hello@ecatalysttuition.co.uk",
+          "description": "Personalised 1-to-1 and small group GCSE and A-Level tutoring in Biology, Chemistry, Physics, Combined Science, and Mathematics across AQA, Edexcel, OCR, WJEC Eduqas, and CCEA.",
+          "areaServed": {
+            "@type": "Country",
+            "name": "United Kingdom"
+          },
+          "knowsAbout": [
+            "GCSE Biology",
+            "GCSE Chemistry",
+            "GCSE Physics",
+            "GCSE Combined Science",
+            "GCSE Mathematics",
+            "A-Level Biology",
+            "A-Level Chemistry",
+            "A-Level Physics",
+            "A-Level Mathematics",
+            "A-Level Further Mathematics",
+            "AQA",
+            "Edexcel",
+            "OCR",
+            "WJEC Eduqas",
+            "CCEA"
+          ]
+        },
+        {
+          "@type": "FAQPage",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "Which UK exam boards do you cover for GCSE and A-Level?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "We support all major UK exam boards: AQA, Pearson Edexcel, OCR (OCR A, OCR B, Gateway & Twenty First Century), WJEC Eduqas, and CCEA."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can a student study different exam boards for different subjects?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes! Many schools mix exam boards—for example, AQA for Sciences and Edexcel for Mathematics. You can select each subject with its own individual exam board in our Tuition Plan Builder and Enquiry Form."
+              }
+            }
+          ]
+        }
+      ]
+    }
+  </script>
+</head>
+<body class="bg-white text-[#0F172A] antialiased">
+<noscript>You need to enable JavaScript to run this app.</noscript>
+<div id="root"></div>
+</body>
 </html>

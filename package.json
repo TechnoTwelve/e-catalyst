@@ -11,6 +11,8 @@
     "@types/node": "^16.18.126",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "firebase": "^13.5.0",
+    "lucide-react": "^1.91.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-scripts": "5.0.1",
