@@ -34,7 +34,7 @@ const firebaseConfig = {
 };
 
 // Inbox where the Firebase "Trigger Email from Firestore" extension delivers enquiry alerts
-const NOTIFICATION_RECIPIENT_EMAIL = 'hello@ecatalysttuition.co.uk';
+const NOTIFICATION_RECIPIENT_EMAIL = 'tareka357a@gmail.com';
 
 const isFirebaseConfigured = Boolean(
     firebaseConfig.apiKey &&
