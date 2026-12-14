@@ -21,7 +21,7 @@ import { getAnalytics, isSupported } from 'firebase/analytics';
 import { getFirestore, collection, addDoc, serverTimestamp } from 'firebase/firestore';
 
 // ============================================================================
-// FIREBASE CONFIGURATION (eCatalyst Production Project: ecatalyst-88fb8)
+// FIREBASE & WEB3FORMS CONFIGURATION (eCatalyst Production: ecatalyst-88fb8)
 // ============================================================================
 const firebaseConfig = {
   apiKey: 'AIzaSyAeqm9PDUq8-_KhN6yEuci_2chbl2VNuJ4',
@@ -33,8 +33,8 @@ const firebaseConfig = {
   measurementId: 'G-X151C2MJBR'
 };
 
-// Inbox where the Firebase "Trigger Email from Firestore" extension delivers enquiry alerts
-const NOTIFICATION_RECIPIENT_EMAIL = 'tareka357a@gmail.com';
+// Web3Forms public access key delivering enquiries to tareka357a@gmail.com
+const WEB3FORMS_ACCESS_KEY = '106bc965-c278-44dc-a850-97df4531b5f3';
 
 const isFirebaseConfigured = Boolean(
     firebaseConfig.apiKey &&
@@ -49,13 +49,61 @@ if (isFirebaseConfigured) {
     const firebaseApp = initializeApp(firebaseConfig);
     db = getFirestore(firebaseApp);
     // Safely initialise Google Analytics only when supported by the browser environment
-    isSupported().then((supported) => {
-      if (supported) {
-        getAnalytics(firebaseApp);
-      }
-    });
+    isSupported()
+        .then((supported) => {
+          if (supported) {
+            getAnalytics(firebaseApp);
+          }
+        })
+        .catch(() => {
+          // Ignore analytics block by browser privacy extensions
+        });
   } catch (err) {
     console.warn('Firebase initialisation fell back to local preview mode:', err);
+  }
+}
+
+// ============================================================================
+// ERROR BOUNDARY (Prevents blank white screens on unexpected runtime errors)
+// ============================================================================
+class AppErrorBoundary extends React.Component<
+    { children: React.ReactNode },
+    { hasError: boolean }
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error: Error, info: React.ErrorInfo): void {
+    console.error('Application render error:', error, info);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+          <div className="min-h-screen flex items-center justify-center bg-[#F4F9FF] p-6 text-center">
+            <div className="max-w-md bg-white rounded-3xl border border-[#BFDBFE] p-8 shadow-md space-y-4">
+              <h1 className="text-xl font-bold text-[#0F172A]">eCatalyst Tuition</h1>
+              <p className="text-sm text-[#334155]">
+                Something interrupted the page display. Please refresh to reload the site.
+              </p>
+              <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  className="px-6 py-2.5 rounded-full bg-[#1D4ED8] text-white text-sm font-bold hover:bg-[#1E40AF]"
+              >
+                Reload Page
+              </button>
+            </div>
+          </div>
+      );
+    }
+    return this.props.children;
   }
 }
 
@@ -102,6 +150,7 @@ interface SubmittedEnquiry {
   summaryPairs: string;
   message: string;
   savedToCloud: boolean;
+  emailSent: boolean;
 }
 
 // ============================================================================
@@ -353,7 +402,7 @@ function BrandEmblem({ className = 'w-11 h-11' }: { className?: string }) {
 // ============================================================================
 // MAIN SINGLE-PAGE APPLICATION COMPONENT
 // ============================================================================
-export default function App() {
+function ECatalystApp() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
@@ -671,14 +720,6 @@ export default function App() {
     triggerToast(`Downloaded "${resource.title}" study sheet!`, 'blue');
   };
 
-  const escapeHtml = (str: string) =>
-      String(str)
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;')
-          .replace(/'/g, '&#39;');
-
   // Prevent Firestore SDK offline/unprovisioned queues from hanging indefinitely
   const withTimeout = <T,>(promise: Promise<T>, ms = 6000): Promise<T> =>
       new Promise<T>((resolve, reject) => {
@@ -735,62 +776,53 @@ export default function App() {
 
     try {
       let savedToCloud = false;
+      let emailSent = false;
 
+      // 1. Save enquiry record to Cloud Firestore
       if (db) {
-        const enquiryRef = await withTimeout(
+        await withTimeout(
             addDoc(collection(db, 'enquiries'), {
               ...payload,
               createdAt: serverTimestamp()
             }),
             6000
         );
-
-        const safeName = escapeHtml(payload.name);
-        const safeEmail = escapeHtml(payload.email);
-        const safeLevel = escapeHtml(payload.level);
-        const safePairs = escapeHtml(payload.summaryPairs);
-        const safeMessage = escapeHtml(payload.message).replace(/\n/g, '<br>');
-
-        // Queue email notification separately so an unconfigured mail rule never blocks the enquiry
-        try {
-          await withTimeout(
-              addDoc(collection(db, 'mail'), {
-                to: [NOTIFICATION_RECIPIENT_EMAIL],
-                replyTo: payload.email,
-                enquiryId: enquiryRef.id,
-                createdAt: serverTimestamp(),
-                message: {
-                  subject: `New eCatalyst Tuition Enquiry: ${payload.level} — ${payload.summaryPairs} (${payload.name})`,
-                  text: `New Enquiry from ${payload.name} (${payload.email})\nLevel: ${payload.level}\nSubjects & Boards: ${payload.summaryPairs}\n\nMessage:\n${payload.message}`,
-                  html: `
-                  <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #F4F9FF; padding: 24px; border-radius: 16px; border: 1px solid #DBEAFE; color: #0F172A;">
-                    <div style="background: #1D4ED8; color: #FFFFFF; padding: 18px 22px; border-radius: 12px;">
-                      <h2 style="margin: 0; font-size: 18px;">eCatalyst Tuition — New Enquiry</h2>
-                      <p style="margin: 4px 0 0; font-size: 13px; color: #DBEAFE;">${safeLevel} &bull; ${safePairs}</p>
-                    </div>
-                    <div style="background: #FFFFFF; padding: 20px 22px; border-radius: 12px; border: 1px solid #DBEAFE; margin-top: 16px;">
-                      <p style="margin: 0 0 10px; font-size: 14px;"><strong>Name:</strong> ${safeName}</p>
-                      <p style="margin: 0 0 10px; font-size: 14px;"><strong>Email:</strong> <a href="mailto:${safeEmail}" style="color: #1D4ED8;">${safeEmail}</a></p>
-                      <p style="margin: 0 0 10px; font-size: 14px;"><strong>Level:</strong> ${safeLevel}</p>
-                      <p style="margin: 0 0 16px; font-size: 14px;"><strong>Subjects &amp; Boards:</strong> ${safePairs}</p>
-                      <div style="padding: 14px; background: #FFF9F2; border-left: 4px solid #E11D48; border-radius: 8px; font-size: 14px; line-height: 1.5;">
-                        <strong style="display: block; margin-bottom: 6px; color: #BE123C;">Message &amp; Goals:</strong>
-                        ${safeMessage}
-                      </div>
-                    </div>
-                  </div>
-                `
-                }
-              }),
-              5000
-          );
-        } catch (mailErr) {
-          console.warn('Enquiry saved, but mail queue skipped:', mailErr);
-        }
-
         savedToCloud = true;
-      } else {
-        await new Promise((resolve) => setTimeout(resolve, 400));
+      }
+
+      // 2. Send instant Gmail alert via Web3Forms (100% free Spark-compatible)
+      if (WEB3FORMS_ACCESS_KEY) {
+        try {
+          const emailResponse = await withTimeout(
+              fetch('https://api.web3forms.com/submit', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Accept: 'application/json'
+                },
+                body: JSON.stringify({
+                  access_key: WEB3FORMS_ACCESS_KEY,
+                  subject: `New eCatalyst Tuition Enquiry: ${payload.level} — ${payload.summaryPairs} (${payload.name})`,
+                  from_name: 'eCatalyst Tuition Website',
+                  name: payload.name,
+                  email: payload.email,
+                  replyto: payload.email,
+                  Level: payload.level,
+                  'Subjects & Boards': payload.summaryPairs,
+                  message: payload.message
+                })
+              }),
+              8000
+          );
+          const emailResult = await emailResponse.json();
+          if (emailResult.success) {
+            emailSent = true;
+          } else {
+            console.warn('Web3Forms returned non-success:', emailResult);
+          }
+        } catch (mailErr) {
+          console.warn('Enquiry saved to Firestore, but Web3Forms request failed:', mailErr);
+        }
       }
 
       eventCounterRef.current += 1;
@@ -801,13 +833,16 @@ export default function App() {
         level: payload.level,
         summaryPairs: payload.summaryPairs,
         message: payload.message,
-        savedToCloud
+        savedToCloud,
+        emailSent
       });
 
       triggerToast(
-          savedToCloud
-              ? 'Enquiry saved & email alert triggered!'
-              : 'Enquiry received! Our tutoring team will reply within 24 hours.',
+          savedToCloud && emailSent
+              ? 'Enquiry saved & email notification sent!'
+              : savedToCloud
+                  ? 'Enquiry saved to Firestore! Our team will reply within 24 hours.'
+                  : 'Enquiry received! Our tutoring team will reply within 24 hours.',
           'blue'
       );
     } catch (err) {
@@ -1590,9 +1625,11 @@ export default function App() {
                             <strong className="text-[#E11D48]">{submittedEnquiry.email}</strong> within 24 hours.
                           </p>
                           <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white border border-[#BFDBFE] text-xs font-bold text-[#1D4ED8]">
-                            {submittedEnquiry.savedToCloud
+                            {submittedEnquiry.savedToCloud && submittedEnquiry.emailSent
                                 ? 'Saved to Firestore & Email Notification Sent'
-                                : 'Preview Mode • Add Firebase Config to Sync Live'}
+                                : submittedEnquiry.savedToCloud
+                                    ? 'Saved to Cloud Firestore'
+                                    : 'Enquiry Received'}
                           </div>
                           <div className="pt-3">
                             <button
@@ -1743,5 +1780,13 @@ export default function App() {
             </div>
         )}
       </div>
+  );
+}
+
+export default function App() {
+  return (
+      <AppErrorBoundary>
+        <ECatalystApp />
+      </AppErrorBoundary>
   );
 }
