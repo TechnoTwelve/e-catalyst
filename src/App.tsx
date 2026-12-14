@@ -146,11 +146,10 @@ interface SubmittedEnquiry {
   id: string;
   name: string;
   email: string;
+  phone: string;
   level: string;
   summaryPairs: string;
   message: string;
-  savedToCloud: boolean;
-  emailSent: boolean;
 }
 
 // ============================================================================
@@ -424,12 +423,14 @@ function ECatalystApp() {
   const [formData, setFormData] = useState<{
     name: string;
     email: string;
+    phone: string;
     level: string;
     subjectBoards: Partial<Record<SubjectName, string>>;
     message: string;
   }>({
     name: '',
     email: '',
+    phone: '',
     level: 'GCSE (Years 10–11)',
     subjectBoards: { Chemistry: 'AQA' },
     message: ''
@@ -766,6 +767,7 @@ function ECatalystApp() {
     const payload = {
       name: formData.name.trim(),
       email: formData.email.trim(),
+      phone: formData.phone.trim(),
       level: formData.level,
       subjectBoards: formData.subjectBoards,
       summaryPairs,
@@ -775,9 +777,6 @@ function ECatalystApp() {
     };
 
     try {
-      let savedToCloud = false;
-      let emailSent = false;
-
       // 1. Save enquiry record to Cloud Firestore
       if (db) {
         await withTimeout(
@@ -787,13 +786,12 @@ function ECatalystApp() {
             }),
             6000
         );
-        savedToCloud = true;
       }
 
-      // 2. Send instant Gmail alert via Web3Forms (100% free Spark-compatible)
+      // 2. Send instant email notification via Web3Forms
       if (WEB3FORMS_ACCESS_KEY) {
         try {
-          const emailResponse = await withTimeout(
+          await withTimeout(
               fetch('https://api.web3forms.com/submit', {
                 method: 'POST',
                 headers: {
@@ -807,6 +805,7 @@ function ECatalystApp() {
                   name: payload.name,
                   email: payload.email,
                   replyto: payload.email,
+                  'Phone Number': payload.phone || 'Not provided',
                   Level: payload.level,
                   'Subjects & Boards': payload.summaryPairs,
                   message: payload.message
@@ -814,14 +813,8 @@ function ECatalystApp() {
               }),
               8000
           );
-          const emailResult = await emailResponse.json();
-          if (emailResult.success) {
-            emailSent = true;
-          } else {
-            console.warn('Web3Forms returned non-success:', emailResult);
-          }
         } catch (mailErr) {
-          console.warn('Enquiry saved to Firestore, but Web3Forms request failed:', mailErr);
+          console.warn('Web3Forms email request could not complete:', mailErr);
         }
       }
 
@@ -830,28 +823,20 @@ function ECatalystApp() {
         id: `enq-${eventCounterRef.current}`,
         name: payload.name,
         email: payload.email,
+        phone: payload.phone,
         level: payload.level,
         summaryPairs: payload.summaryPairs,
-        message: payload.message,
-        savedToCloud,
-        emailSent
+        message: payload.message
       });
 
-      triggerToast(
-          savedToCloud && emailSent
-              ? 'Enquiry saved & email notification sent!'
-              : savedToCloud
-                  ? 'Enquiry saved to Firestore! Our team will reply within 24 hours.'
-                  : 'Enquiry received! Our tutoring team will reply within 24 hours.',
-          'blue'
-      );
+      triggerToast('Enquiry sent! Our tutoring team will reply within 24 hours.', 'blue');
     } catch (err) {
-      console.error('Firestore submission error:', err);
+      console.error('Enquiry submission error:', err);
       const isTimeout = err instanceof Error && err.message === 'FIRESTORE_TIMEOUT';
       triggerToast(
           isTimeout
-              ? 'Database connection timed out — please make sure Cloud Firestore is enabled in Firebase Console.'
-              : 'Could not save enquiry right now. Please check Firestore rules or email us directly.',
+              ? 'Connection timed out — please try again or email us directly.'
+              : 'Could not send enquiry right now. Please try again or email us directly.',
           'coral'
       );
     } finally {
@@ -862,7 +847,7 @@ function ECatalystApp() {
   const handleResetEnquiry = () => {
     setSubmittedEnquiry(null);
     setFormErrors({});
-    setFormData((prev) => ({ ...prev, name: '', email: '', message: '' }));
+    setFormData((prev) => ({ ...prev, name: '', email: '', phone: '', message: '' }));
     setTimeout(() => nameInputRef.current?.focus({ preventScroll: true }), 50);
   };
 
@@ -1514,20 +1499,36 @@ function ECatalystApp() {
                             </div>
                           </div>
 
-                          <div>
-                            <label htmlFor="contact-level" className="block text-xs font-bold uppercase tracking-wide text-[#0F172A] mb-1.5">
-                              Qualification Level
-                            </label>
-                            <select
-                                id="contact-level"
-                                value={formData.level}
-                                onChange={(e) => setFormData((prev) => ({ ...prev, level: e.target.value }))}
-                                className="w-full px-3.5 py-3 rounded-xl bg-white border border-[#BFDBFE] text-sm text-[#0F172A]"
-                            >
-                              <option value="GCSE (Years 10–11)">GCSE (Years 10–11)</option>
-                              <option value="A-Level (Years 12–13)">A-Level (Years 12–13)</option>
-                              <option value="KS3 (Years 7–9)">KS3 (Years 7–9)</option>
-                            </select>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                              <label htmlFor="contact-phone" className="block text-xs font-bold uppercase tracking-wide text-[#0F172A] mb-1.5">
+                                Phone Number <span className="text-[#475569] font-normal normal-case">(Optional)</span>
+                              </label>
+                              <input
+                                  id="contact-phone"
+                                  type="tel"
+                                  value={formData.phone}
+                                  onChange={(e) => setFormData((prev) => ({ ...prev, phone: e.target.value }))}
+                                  placeholder="e.g. 07700 900123"
+                                  className="w-full px-4 py-3 rounded-xl bg-white border border-[#BFDBFE] text-sm text-[#0F172A]"
+                              />
+                            </div>
+
+                            <div>
+                              <label htmlFor="contact-level" className="block text-xs font-bold uppercase tracking-wide text-[#0F172A] mb-1.5">
+                                Qualification Level
+                              </label>
+                              <select
+                                  id="contact-level"
+                                  value={formData.level}
+                                  onChange={(e) => setFormData((prev) => ({ ...prev, level: e.target.value }))}
+                                  className="w-full px-3.5 py-3 rounded-xl bg-white border border-[#BFDBFE] text-sm text-[#0F172A]"
+                              >
+                                <option value="GCSE (Years 10–11)">GCSE (Years 10–11)</option>
+                                <option value="A-Level (Years 12–13)">A-Level (Years 12–13)</option>
+                                <option value="KS3 (Years 7–9)">KS3 (Years 7–9)</option>
+                              </select>
+                            </div>
                           </div>
 
                           <div>
@@ -1625,11 +1626,7 @@ function ECatalystApp() {
                             <strong className="text-[#E11D48]">{submittedEnquiry.email}</strong> within 24 hours.
                           </p>
                           <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white border border-[#BFDBFE] text-xs font-bold text-[#1D4ED8]">
-                            {submittedEnquiry.savedToCloud && submittedEnquiry.emailSent
-                                ? 'Saved to Firestore & Email Notification Sent'
-                                : submittedEnquiry.savedToCloud
-                                    ? 'Saved to Cloud Firestore'
-                                    : 'Enquiry Received'}
+                            Enquiry Received &bull; Reply Within 24 Hours
                           </div>
                           <div className="pt-3">
                             <button
